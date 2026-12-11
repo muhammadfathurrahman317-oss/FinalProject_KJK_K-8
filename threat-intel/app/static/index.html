@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Network Flow Watch · Threat Intelligence & Triage Console</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #111a2e;
+      --border: #1e2d4d;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --critical: #ef4444;
+      --high: #f97316;
+      --medium: #eab308;
+      --low: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      padding: 18px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: #0f172a;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    header p { margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; }
+    main { max-width: 1280px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1rem; color: var(--accent); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select, textarea {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    input, select { flex: 1; min-width: 140px; }
+    textarea { width: 100%; min-height: 70px; font-family: inherit; }
+    button {
+      background: #0284c7;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+    button:hover { background: #0369a1; }
+    button.secondary { background: #1e293b; border: 1px solid var(--border); }
+    button.secondary:hover { background: #334155; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .sev-CRITICAL { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid var(--critical); }
+    .sev-HIGH { background: rgba(249,115,22,.2); color: #fdba74; border: 1px solid var(--high); }
+    .sev-MEDIUM { background: rgba(234,179,8,.2); color: #fde047; border: 1px solid var(--medium); }
+    .sev-LOW { background: rgba(34,197,94,.2); color: #86efac; border: 1px solid var(--low); }
+    .pill { background: #1e293b; color: #cbd5e1; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; }
+    .ti-hit { background: rgba(239,68,68,.25); color: #fecaca; }
+    .ti-clean { background: rgba(148,163,184,.2); color: #cbd5e1; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    pre {
+      background: #070d18;
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      margin: 10px 0 0;
+    }
+    .stats-grid { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+    .stat-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; }
+    .stat-box .num { font-size: 1.4rem; font-weight: 700; color: var(--accent); }
+    .stat-box .lbl { font-size: 0.78rem; color: var(--muted); }
+    .note-box { background: #0b1220; border-left: 3px solid var(--accent); padding: 8px 10px; border-radius: 4px; margin-top: 4px; }
+    .muted { color: var(--muted); font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Network Flow Watch — Threat Intelligence & Alert Triage Console</h1>
+      <p>Idea 7 · Threat Intelligence Analyst (Fathur) · Database IOC &amp; Note per Alert</p>
+    </div>
+    <div class="row">
+      <button class="secondary" onclick="runScan()">Jalankan Scan &amp; Enrich</button>
+      <button onclick="syncFeeds()">Sync Public + Custom TI</button>
+      <a href="/docs" style="color:#38bdf8;font-size:0.85rem;text-decoration:none;margin-left:6px;">API Docs &rarr;</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="grid-2">
+      <section class="card">
+        <h2>1. Statistik Database Threat Intelligence</h2>
+        <div id="stats-area" class="stats-grid">Memuat...</div>
+      </section>
+
+      <section class="card">
+        <h2>2. Cek Cepat Reputasi IP / Domain (Live Lookup)</h2>
+        <div class="row">
+          <input id="lookup-ip" placeholder="IP (mis. 10.10.0.66 atau 203.0.113.45)" />
+          <input id="lookup-domain" placeholder="Domain (mis. a9f3c.exfil-c2.lab)" />
+          <button onclick="doLookup()">Cek TI</button>
+        </div>
+        <pre id="lookup-result">Masukkan IP atau domain untuk mengecek terhadap database TI &amp; analisis entropi DNS.</pre>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>3. Tambah Custom IOC (Live Demo)</h2>
+      <div class="row">
+        <input id="ioc-ind" placeholder="Indicator (IP / CIDR / Domain)" />
+        <select id="ioc-type">
+          <option value="ip">ip</option>
+          <option value="cidr">cidr</option>
+          <option value="domain">domain</option>
+        </select>
+        <input id="ioc-threat" placeholder="Threat type (mis. c2_server)" value="c2_server" />
+        <select id="ioc-sev">
+          <option value="CRITICAL">CRITICAL</option>
+          <option value="HIGH" selected>HIGH</option>
+          <option value="MEDIUM">MEDIUM</option>
+          <option value="LOW">LOW</option>
+        </select>
+        <input id="ioc-mitre" placeholder="MITRE (mis. T1071)" value="T1071" />
+        <input id="ioc-desc" placeholder="Deskripsi singkat ancaman" style="flex:2;" />
+        <button onclick="addIOC()">Simpan IOC</button>
+      </div>
+      <div id="ioc-status" class="muted" style="margin-top:8px;"></div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+        <h2 style="margin:0;">4. Alerts &amp; Catatan Ancaman (Note per Alert)</h2>
+        <button class="secondary" onclick="loadAlerts()">Refresh Alerts</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>ID &amp; Waktu</th>
+              <th>Komunikasi (Src &rarr; Dst)</th>
+              <th>Skenario / Policy / MITRE</th>
+              <th>Severity &amp; TI</th>
+              <th>Keterangan Ancaman &amp; Triage</th>
+            </tr>
+          </thead>
+          <tbody id="alerts-body">
+            <tr><td colspan="5" class="muted">Memuat alerts...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    async function loadStats() {
+      const res = await fetch('/api/ti/stats');
+      const data = await res.json();
+      const box = document.getElementById('stats-area');
+      let html = `<div class="stat-box"><div class="num">${data.total_active_iocs}</div><div class="lbl">Total Active IOCs</div></div>`;
+      for (const item of data.breakdown) {
+        html += `<div class="stat-box"><div class="num">${item.count}</div><div class="lbl">${item.source} (${item.indicator_type})</div></div>`;
+      }
+      box.innerHTML = html;
+    }
+
+    async function doLookup() {
+      const ip = document.getElementById('lookup-ip').value.trim();
+      const domain = document.getElementById('lookup-domain').value.trim();
+      const params = new URLSearchParams();
+      if (ip) params.set('ip', ip);
+      if (domain) params.set('domain', domain);
+      const res = await fetch('/api/ti/lookup?' + params.toString());
+      const data = await res.json();
+      document.getElementById('lookup-result').textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function addIOC() {
+      const payload = {
+        indicator: document.getElementById('ioc-ind').value.trim(),
+        indicator_type: document.getElementById('ioc-type').value,
+        threat_type: document.getElementById('ioc-threat').value.trim(),
+        severity: document.getElementById('ioc-sev').value,
+        mitre_attack: document.getElementById('ioc-mitre').value.trim(),
+        description: document.getElementById('ioc-desc').value.trim() || 'Custom lab IOC ditambahkan saat demo.'
+      };
+      const res = await fetch('/api/ti/iocs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      document.getElementById('ioc-status').textContent = res.ok
+        ? `IOC ${payload.indicator} berhasil ditambahkan.`
+        : `Gagal: ${data.detail || JSON.stringify(data)}`;
+      if (res.ok) loadStats();
+    }
+
+    async function syncFeeds() {
+      const res = await fetch('/api/ti/sync?include_public=true', { method: 'POST' });
+      const data = await res.json();
+      alert('Sinkronisasi TI selesai. Total upserted: ' + data.total_upserted);
+      loadStats();
+    }
+
+    async function runScan() {
+      const res = await fetch('/api/scan/run', { method: 'POST' });
+      const data = await res.json();
+      alert(`Scan selesai: ${data.flows_scanned} flow dicek, ${data.alerts_created} alert baru, ${data.alerts_enriched} alert diperkaya.`);
+      loadAlerts();
+    }
+
+    async function submitNote(alertId) {
+      const verdict = document.getElementById(`verdict-${alertId}`).value;
+      const note = document.getElementById(`note-text-${alertId}`).value.trim();
+      if (!note) return alert('Isi catatan triage terlebih dahulu.');
+      const res = await fetch(`/api/alerts/${alertId}/notes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          author: 'Fathur (TI Analyst)',
+          verdict,
+          note
+        })
+      });
+      if (res.ok) loadAlerts();
+      else alert('Gagal menyimpan catatan.');
+    }
+
+    async function loadAlerts() {
+      const res = await fetch('/api/alerts?limit=50');
+      const data = await res.json();
+      const tbody = document.getElementById('alerts-body');
+      if (!data.alerts.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted">Belum ada alert. Jalankan simulasi atau tunggu flow masuk.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.alerts.map(a => `
+        <tr>
+          <td><strong>#${a.id}</strong><br><span class="muted">${a.ts}</span><br><span class="pill">${a.triage_status}</span></td>
+          <td>
+            <strong>${a.src_ip}</strong> <span class="muted">(${a.src_zone})</span><br>
+            &rarr; <strong>${a.dst_ip}${a.dst_port ? ':' + a.dst_port : ''}</strong> <span class="muted">(${a.dst_zone})</span>
+            ${a.dns_query ? `<br><span class="muted">DNS: ${a.dns_query}</span>` : ''}
+          </td>
+          <td>
+            <span class="pill">${a.scenario_tag}</span>
+            <span class="pill">${a.policy_rule_id || '-'}</span>
+            <span class="pill">${a.mitre_attack || '-'}</span><br>
+            <span class="muted">${a.threat_type} · ${a.alert_source}</span>
+          </td>
+          <td>
+            <span class="badge sev-${a.severity}">${a.severity}</span><br><br>
+            <span class="pill ${a.ti_matched ? 'ti-hit' : 'ti-clean'}">
+              ${a.ti_matched ? `TI HIT: ${a.ti_source} (${a.ti_confidence}%)` : 'TI: No Match'}
+            </span>
+          </td>
+          <td>
+            <div class="note-box">${a.analyst_note || '-'}</div>
+            <div class="muted" style="margin-top:4px;"><strong>Rekomendasi:</strong> ${a.recommended_action || '-'}</div>
+            <details style="margin-top:6px;">
+              <summary class="muted" style="cursor:pointer;">Tambah Triage Note (${(a.notes || []).length} riwayat)</summary>
+              <div style="margin-top:8px;display:grid;gap:6px;">
+                <select id="verdict-${a.id}">
+                  <option value="TRUE_POSITIVE">TRUE_POSITIVE</option>
+                  <option value="FALSE_POSITIVE">FALSE_POSITIVE</option>
+                  <option value="NEEDS_INVESTIGATION">NEEDS_INVESTIGATION</option>
+                </select>
+                <textarea id="note-text-${a.id}" placeholder="Catatan investigasi analis..."></textarea>
+                <button onclick="submitNote(${a.id})">Simpan Catatan Triage</button>
+              </div>
+            </details>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    loadStats();
+    loadAlerts();
+  </script>
+</body>
+</html>
