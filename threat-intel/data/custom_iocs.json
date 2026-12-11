@@ -1,0 +1,72 @@
+[
+  {
+    "indicator": "10.10.0.66",
+    "indicator_type": "ip",
+    "threat_type": "c2_server",
+    "severity": "CRITICAL",
+    "confidence": 98,
+    "source": "custom_lab_ioc",
+    "mitre_attack": "T1071.001",
+    "description": "Simulasi server Command & Control (C2) eksternal untuk skenario uji Beaconing dan kontak IP berbahaya."
+  },
+  {
+    "indicator": "10.10.0.77",
+    "indicator_type": "ip",
+    "threat_type": "exfiltration_host",
+    "severity": "HIGH",
+    "confidence": 95,
+    "source": "custom_lab_ioc",
+    "mitre_attack": "T1041",
+    "description": "Simulasi server penampung data eksternal (staging/exfiltration) untuk skenario uji Night Upload."
+  },
+  {
+    "indicator": "10.10.0.88",
+    "indicator_type": "ip",
+    "threat_type": "scanner",
+    "severity": "MEDIUM",
+    "confidence": 85,
+    "source": "custom_lab_ioc",
+    "mitre_attack": "T1595",
+    "description": "Simulasi host pemindai port eksternal (reconnaissance/active scanning)."
+  },
+  {
+    "indicator": "198.51.100.66",
+    "indicator_type": "ip",
+    "threat_type": "botnet_c2",
+    "severity": "CRITICAL",
+    "confidence": 96,
+    "source": "custom_lab_ioc",
+    "mitre_attack": "T1071",
+    "description": "RFC 5737 test IP yang ditandai sebagai infrastruktur botnet C2 untuk demo pengujian Threat Intel."
+  },
+  {
+    "indicator": "203.0.113.0/24",
+    "indicator_type": "cidr",
+    "threat_type": "bulletproof_hosting",
+    "severity": "HIGH",
+    "confidence": 90,
+    "source": "custom_lab_ioc",
+    "mitre_attack": "T1583.003",
+    "description": "RFC 5737 test subnet yang merepresentasikan rentang CIDR bulletproof hosting berbahaya."
+  },
+  {
+    "indicator": "exfil-c2.lab",
+    "indicator_type": "domain",
+    "threat_type": "dns_tunnel_domain",
+    "severity": "CRITICAL",
+    "confidence": 97,
+    "source": "custom_lab_ioc",
+    "mitre_attack": "T1048.003",
+    "description": "Domain berbahaya simulasi untuk skenario uji DNS Smuggling / DNS Tunneling data exfiltration."
+  },
+  {
+    "indicator": "dropper-malware.lab",
+    "indicator_type": "domain",
+    "threat_type": "malware_host",
+    "severity": "HIGH",
+    "confidence": 92,
+    "source": "custom_lab_ioc",
+    "mitre_attack": "T1105",
+    "description": "Domain simulasi distribusi payload malware (Ingress Tool Transfer)."
+  }
+]
