@@ -10,6 +10,8 @@ from datetime import datetime, timedelta
 from statistics import mean, pstdev
 from typing import Any
 
+from app.baseline import baseline_threshold
+
 INTERNAL_ZONES = {"office_lan", "dmz", "data_zone"}
 
 
@@ -68,9 +70,9 @@ def night_bucket_alerts(flows: list[dict], profiles: dict[tuple, dict], zone, st
         if not profile:
             continue
         try:
-            if int(profile["sample_days"]) < minimum_days:
+            threshold = baseline_threshold(profile, multiplier, minimum_days)
+            if threshold is None:
                 continue
-            threshold = float(profile["avg_bytes"]) + multiplier * float(profile["std_bytes"])
             total = sum(int(row["orig_bytes"]) for row in records)
         except (KeyError, TypeError, ValueError, OverflowError):
             continue

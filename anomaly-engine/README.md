@@ -34,7 +34,7 @@ No root `docker-compose.yml` exists in this checkout, so no team service configu
 - Night upload sums `orig_bytes` within a local one-hour bucket and compares it with that hour's historical mean plus `K × standard deviation`. POL-02 applies only to Data Zone/Office LAN to Internet during 22:00–06:00.
 - Beaconing uses fixed epoch-aligned windows and coefficient of variation of positive inter-arrival intervals. Defaults: 30 minutes, 8 observations, CV ≤ 0.10. Scheduled health checks and polling can be false positives.
 - DNS smuggling uses Shannon entropy and label length. Defaults: 3.8 bits/character or 32 characters. Encoded service labels, CDNs, and random identifiers can be false positives; this is an indicator, not proof of tunneling.
-- New device uses source IP as a temporary identity against `known_assets` in internal zones. IP reassignment/NAT and multiple IPs per device limit accuracy. If the inventory query fails, this detection is skipped for that cycle.
+- New device uses source IP as a temporary identity against `known_assets` in internal zones. IP reassignment/NAT and multiple IPs per device limit accuracy. An empty inventory result logs a warning and skips only new-device detection for that cycle; other detections continue. If reading the inventory fails, the worker fails the cycle and retries on the next poll without advancing its cursors, so it does not silently treat an unavailable inventory as empty.
 
 All thresholds are environment configurable; see `.env.example`. Severity values and alert columns follow `docs/schema.sql`.
 

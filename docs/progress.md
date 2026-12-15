@@ -79,7 +79,7 @@ DNS query labels are validated before analysis, including label syntax/length an
 
 ### POL-05 new_device
 
-The detector validates/canonicalizes internal source IP addresses and looks them up in known_assets. A missing/failed inventory read skips this detection; it does not assume an empty inventory. The current temporary identity is IP, so NAT, DHCP reassignment, and devices with multiple addresses limit accuracy. Unauthorized inventory entries can also be reported according to the detector's inventory result.
+The detector validates/canonicalizes internal source IP addresses and looks them up in known_assets. An empty inventory result logs a warning and skips only new-device detection for that cycle. A failed inventory read fails the whole worker cycle and retries on the next poll without advancing cursors; it is not treated as an empty inventory. The current temporary identity is IP, so NAT, DHCP reassignment, and devices with multiple addresses limit accuracy. Unauthorized inventory entries can also be reported according to the detector's inventory result.
 
 ### Alerts, idempotency, and restarts
 
