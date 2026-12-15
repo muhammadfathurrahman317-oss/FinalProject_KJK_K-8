@@ -33,6 +33,8 @@ class FakeDatabase:
         if "FROM known_assets" in sql:
             if self.fail_at == "assets":
                 raise RuntimeError("simulated inventory read failure")
+            if self.fail_at == "empty_assets":
+                return []
             return [{"ip_address": "10.40.0.10", "is_authorized": True}]
         if "FROM flows f" in sql:
             if self.fail_at == "baseline_refresh":
@@ -78,6 +80,16 @@ def make_worker(db: FakeDatabase) -> Worker:
 
 
 class TestWorkerRetry(unittest.TestCase):
+    def test_empty_inventory_skips_new_device_detection_without_blocking_other_work(self):
+        db = FakeDatabase("empty_assets")
+        worker = make_worker(db)
+
+        stats = worker.cycle()
+
+        self.assertEqual(stats["alerts_found"], 1)
+        self.assertEqual(db.inserted, {("dns_smuggling", 1)})
+        self.assertEqual(worker.last_id, 1)
+
     def test_required_read_and_write_failures_do_not_advance_any_cursor(self):
         for failure in ("profiles", "assets", "beacon_read", "alert_write", "baseline_refresh", "baseline_write"):
             with self.subTest(failure=failure):

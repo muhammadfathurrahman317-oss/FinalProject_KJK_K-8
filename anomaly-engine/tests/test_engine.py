@@ -45,6 +45,18 @@ class TestDetectors(unittest.TestCase):
         self.assertEqual(alerts[0]["policy_rule_id"], "POL-02")
         self.assertEqual(night_bucket_alerts([flow(3, ts, orig_bytes=100)], profile, self.zone, 22, 6, 3, 7), [])
         self.assertEqual(night_bucket_alerts([flow(4, ts, orig_bytes=None)], profile, self.zone, 22, 6, 3, 7), [])
+        invalid_profiles = [
+            {**profile[('office_lan', 'internet', 2, 'tcp')], "std_bytes": -1},
+            {**profile[('office_lan', 'internet', 2, 'tcp')], "avg_bytes": -1},
+            {**profile[('office_lan', 'internet', 2, 'tcp')], "sample_days": 6},
+        ]
+        for invalid in invalid_profiles:
+            with self.subTest(invalid=invalid):
+                self.assertEqual(
+                    night_bucket_alerts(records, {('office_lan', 'internet', 2, 'tcp'): invalid},
+                                        self.zone, 22, 6, 3, 7),
+                    [],
+                )
 
     def test_beaconing_cv_and_normal_irregular_traffic(self):
         start = datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc)
