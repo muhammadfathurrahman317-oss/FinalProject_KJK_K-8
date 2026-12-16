@@ -1,0 +1,237 @@
+apiVersion: 1
+
+# =============================================================================
+# Grafana Alerting — Network Flow Watch
+# Semua query membaca PostgreSQL (datasource uid nfw-postgres).
+# Kolom teks hasil query otomatis menjadi LABEL alert, kolom "value" = angka.
+# Template pakai .Labels (tanpa tanda $) supaya tidak bentrok dengan
+# interpolasi environment variable di file provisioning.
+# =============================================================================
+
+groups:
+  # ---------------------------------------------------------------------------
+  - orgId: 1
+    name: nfw-security
+    folder: Network Flow Watch
+    interval: 1m
+    rules:
+      # 1) Alert keamanan HIGH/CRITICAL yang sudah diperkaya Threat Intel
+      - uid: nfw-security-alert
+        title: Alert keamanan HIGH/CRITICAL
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: nfw-postgres
+            model:
+              refId: A
+              editorMode: code
+              format: table
+              rawQuery: true
+              rawSql: |
+                SELECT
+                  a.scenario_tag,
+                  a.severity,
+                  a.threat_type                         AS jenis_ancaman,
+                  a.src_ip,
+                  a.src_zone,
+                  a.dst_ip,
+                  a.dst_zone,
+                  COALESCE(a.policy_rule_id, '-')       AS policy,
+                  COALESCE(a.mitre_attack, '-')         AS mitre,
+                  CASE WHEN BOOL_OR(a.ti_matched) THEN 'YA' ELSE 'TIDAK' END AS cocok_ti,
+                  to_char(MAX(a.ts) AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS') || ' WIB' AS waktu,
+                  LEFT(MAX(a.recommended_action), 250)  AS mitigasi,
+                  COUNT(*)::float                       AS value
+                FROM alerts a
+                WHERE a.severity IN ('HIGH', 'CRITICAL')
+                  AND a.enriched_by_ti = TRUE
+                  AND a.created_at > NOW() - INTERVAL '5 minutes'
+                GROUP BY a.scenario_tag, a.severity, a.threat_type, a.src_ip, a.src_zone,
+                         a.dst_ip, a.dst_zone, a.policy_rule_id, a.mitre_attack
+                LIMIT 50
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: {mode: dropNN}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          team: nfw
+          kategori: security
+        annotations:
+          summary: '[{{ .Labels.severity }}] {{ .Labels.jenis_ancaman }} ({{ .Labels.scenario_tag }})'
+          description: |-
+            Waktu      : {{ .Labels.waktu }}
+            IP sumber  : {{ .Labels.src_ip }} ({{ .Labels.src_zone }})
+            IP tujuan  : {{ .Labels.dst_ip }} ({{ .Labels.dst_zone }})
+            Ancaman    : {{ .Labels.jenis_ancaman }}
+            Policy     : {{ .Labels.policy }} | MITRE {{ .Labels.mitre }}
+            Cocok TI   : {{ .Labels.cocok_ti }}
+            Mitigasi   : {{ .Labels.mitigasi }}
+        isPaused: false
+
+      # 2) Perubahan trafik (semua jam, semua pasangan zona): upload 60 menit terakhir > avg + 3σ
+      #    Melengkapi night_upload Yusuf yang hanya jam 22:00-06:00 dan jam yang sudah selesai.
+      - uid: nfw-traffic-change
+        title: Perubahan trafik di atas baseline
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 3600, to: 0}
+            datasourceUid: nfw-postgres
+            model:
+              refId: A
+              editorMode: code
+              format: table
+              rawQuery: true
+              rawSql: |
+                -- Definisi sama dengan baseline Yusuf: SUM(orig_bytes) per pasangan zona
+                -- per protokol per jam WIB, dibandingkan avg + 3σ.
+                WITH cur AS (
+                  SELECT src_zone, dst_zone, proto, SUM(orig_bytes) AS bytes
+                  FROM flows
+                  WHERE ts > NOW() - INTERVAL '60 minutes'
+                  GROUP BY src_zone, dst_zone, proto
+                )
+                SELECT
+                  c.src_zone || ' -> ' || c.dst_zone                        AS pasangan_zona,
+                  c.proto                                                   AS proto,
+                  pg_size_pretty(c.bytes::bigint)                           AS aktual,
+                  pg_size_pretty((b.avg_bytes + 3 * b.std_bytes)::bigint)   AS batas_atas,
+                  ROUND((c.bytes / (b.avg_bytes + 3 * b.std_bytes))::numeric, 2)::float AS value
+                FROM cur c
+                JOIN baseline_profiles b
+                  ON b.src_zone = c.src_zone AND b.dst_zone = c.dst_zone AND b.proto = c.proto
+                 AND b.hour_of_day = EXTRACT(HOUR FROM NOW() AT TIME ZONE 'Asia/Jakarta')
+                WHERE b.avg_bytes + 3 * b.std_bytes > 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: {mode: dropNN}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [1]}
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          team: nfw
+          kategori: traffic
+        annotations:
+          summary: 'Upload {{ .Labels.pasangan_zona }} ({{ .Labels.proto }}) melebihi baseline'
+          description: |-
+            Pasangan zona : {{ .Labels.pasangan_zona }}
+            Protokol      : {{ .Labels.proto }}
+            Upload 60 mnt : {{ .Labels.aktual }}
+            Batas normal  : {{ .Labels.batas_atas }} (avg + 3σ jam yang sama)
+            Rasio         : {{ .Values.B.Value }}x
+        isPaused: false
+
+  # ---------------------------------------------------------------------------
+  - orgId: 1
+    name: nfw-pipeline-health
+    folder: Network Flow Watch
+    interval: 1m
+    rules:
+      # 3) Sensor / collector mati: tidak ada flow baru 10 menit
+      - uid: nfw-no-new-flows
+        title: Pipeline - tidak ada flow baru
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: nfw-postgres
+            model:
+              refId: A
+              editorMode: code
+              format: table
+              rawQuery: true
+              rawSql: |
+                SELECT COUNT(*)::float AS value
+                FROM flows
+                WHERE created_at > NOW() - INTERVAL '10 minutes'
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+        noDataState: Alerting
+        execErrState: Error
+        for: 2m
+        labels:
+          team: nfw
+          kategori: pipeline
+        annotations:
+          summary: 'Tidak ada flow baru masuk ke database selama 10 menit'
+          description: 'Cek container Zeek (Mahrinza) dan Flow Collector (Naila), serta folder host /logs/zeek.'
+        # Pause saat development (belum ada trafik asli), aktifkan saat demo
+        isPaused: true
+
+      # 4) Modul Threat Intel macet: alert belum diperkaya > 2 menit
+      - uid: nfw-ti-backlog
+        title: Pipeline - enrichment Threat Intel macet
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: nfw-postgres
+            model:
+              refId: A
+              editorMode: code
+              format: table
+              rawQuery: true
+              rawSql: |
+                SELECT COUNT(*)::float AS value
+                FROM alerts
+                WHERE enriched_by_ti = FALSE
+                  AND created_at < NOW() - INTERVAL '2 minutes'
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        labels:
+          team: nfw
+          kategori: pipeline
+        annotations:
+          summary: '{{ .Values.B.Value }} alert belum diperkaya Threat Intel lebih dari 2 menit'
+          description: 'Cek container threat-intel (Fathur): docker compose logs threat-intel'
+        isPaused: false
