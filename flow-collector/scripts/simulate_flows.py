@@ -2,7 +2,8 @@ import os
 import random
 import sys
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 from psycopg2.extras import RealDictCursor
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -23,9 +24,43 @@ BENIGN_DOMAINS = [
     ("repo.ubuntu.com", "AAAA"),
 ]
 
+DETECTION_ZONE = ZoneInfo("Asia/Jakarta")
+BEACON_WINDOW_SECONDS = 30 * 60
+BEACON_INTERVAL_SECONDS = 60
+BEACON_CONNECTIONS = 9
 
-def generate_demo_flows(normal_count: int = 60):
-    now = datetime.now(timezone.utc)
+
+def _aware_utc(value: datetime) -> datetime:
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError("now must be timezone-aware")
+    return value.astimezone(timezone.utc)
+
+
+def _latest_closed_night_timestamp(now: datetime) -> datetime:
+    local_now = now.astimezone(DETECTION_ZONE)
+    target = datetime.combine(local_now.date(), time(2, 15), tzinfo=DETECTION_ZONE)
+    bucket_end = target.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    if bucket_end > local_now:
+        target -= timedelta(days=1)
+    return target.astimezone(timezone.utc)
+
+
+def _beacon_timestamps(now: datetime) -> list[datetime]:
+    # Put all 9 connections inside the most recently completed epoch-aligned
+    # 30-minute window used by anomaly-engine's default beacon detector.
+    window_index = int(now.timestamp() // BEACON_WINDOW_SECONDS) - 1
+    window_start = datetime.fromtimestamp(
+        window_index * BEACON_WINDOW_SECONDS, tz=timezone.utc
+    )
+    first_event = window_start + timedelta(minutes=2)
+    return [
+        first_event + timedelta(seconds=BEACON_INTERVAL_SECONDS * index)
+        for index in range(BEACON_CONNECTIONS)
+    ]
+
+
+def generate_demo_flows(normal_count: int = 60, now: datetime | None = None):
+    now = _aware_utc(now or datetime.now(timezone.utc))
     records = []
 
     # 1. Trafik normal
@@ -80,7 +115,7 @@ def generate_demo_flows(normal_count: int = 60):
     )
 
     # 3. POL-02: Night Upload (data_zone 10.30.0.10 -> 10.10.0.77 ~150 MB)
-    night_ts = now.replace(hour=2, minute=15, second=0, microsecond=0).isoformat()
+    night_ts = _latest_closed_night_timestamp(now).isoformat()
     records.append(
         {
             "ts": night_ts,
@@ -101,12 +136,11 @@ def generate_demo_flows(normal_count: int = 60):
         }
     )
 
-    # 4. POL-03: Beaconing (6 koneksi periodik setiap 60 detik ke 10.10.0.66)
-    for i in range(6):
-        beacon_ts = (now - timedelta(seconds=60 * (6 - i))).isoformat()
+    # 4. POL-03: 9 koneksi memberi 8 interval tetap dalam satu jendela 30 menit.
+    for i, timestamp in enumerate(_beacon_timestamps(now)):
         records.append(
             {
-                "ts": beacon_ts,
+                "ts": timestamp.isoformat(),
                 "uid": f"Cpol03{uuid.uuid4().hex[:12]}",
                 "src_ip": "10.40.0.11",
                 "src_port": 52000 + i,
