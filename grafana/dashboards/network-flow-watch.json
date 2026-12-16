@@ -1,0 +1,1885 @@
+{
+  "uid": "nfw-main",
+  "title": "Network Flow Watch — Monitoring & Alert",
+  "description": "Idea 7 · Kelompok 8 · Dashboard Rifki",
+  "tags": [
+    "network-flow-watch",
+    "idea-7",
+    "security"
+  ],
+  "timezone": "Asia/Jakarta",
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "version": 1,
+  "links": [
+    {
+      "title": "Threat Intel Triage Console",
+      "type": "link",
+      "url": "${ti_console}/",
+      "targetBlank": true,
+      "icon": "external link",
+      "tooltip": "Modul Fathur (port 8001)"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "custom",
+        "name": "src_zone",
+        "label": "Baseline: zona sumber",
+        "query": "internet,dmz,data_zone,office_lan,mgmt_zone",
+        "current": {
+          "text": "office_lan",
+          "value": "office_lan"
+        },
+        "options": [
+          {
+            "text": "internet",
+            "value": "internet",
+            "selected": false
+          },
+          {
+            "text": "dmz",
+            "value": "dmz",
+            "selected": false
+          },
+          {
+            "text": "data_zone",
+            "value": "data_zone",
+            "selected": false
+          },
+          {
+            "text": "office_lan",
+            "value": "office_lan",
+            "selected": true
+          },
+          {
+            "text": "mgmt_zone",
+            "value": "mgmt_zone",
+            "selected": false
+          }
+        ],
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      },
+      {
+        "type": "custom",
+        "name": "dst_zone",
+        "label": "Baseline: zona tujuan",
+        "query": "internet,dmz,data_zone,office_lan,mgmt_zone",
+        "current": {
+          "text": "internet",
+          "value": "internet"
+        },
+        "options": [
+          {
+            "text": "internet",
+            "value": "internet",
+            "selected": true
+          },
+          {
+            "text": "dmz",
+            "value": "dmz",
+            "selected": false
+          },
+          {
+            "text": "data_zone",
+            "value": "data_zone",
+            "selected": false
+          },
+          {
+            "text": "office_lan",
+            "value": "office_lan",
+            "selected": false
+          },
+          {
+            "text": "mgmt_zone",
+            "value": "mgmt_zone",
+            "selected": false
+          }
+        ],
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      },
+      {
+        "type": "custom",
+        "name": "proto",
+        "label": "Baseline: protokol",
+        "query": "tcp,udp,icmp",
+        "current": {
+          "text": "tcp",
+          "value": "tcp"
+        },
+        "options": [
+          {
+            "text": "tcp",
+            "value": "tcp",
+            "selected": true
+          },
+          {
+            "text": "udp",
+            "value": "udp",
+            "selected": false
+          },
+          {
+            "text": "icmp",
+            "value": "icmp",
+            "selected": false
+          }
+        ],
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      },
+      {
+        "type": "textbox",
+        "name": "log_search",
+        "label": "Cari di log",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      },
+      {
+        "type": "textbox",
+        "name": "ti_console",
+        "label": "URL Triage Console",
+        "query": "http://localhost:8001",
+        "current": {
+          "text": "http://localhost:8001",
+          "value": "http://localhost:8001"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "name": "Alert HIGH/CRITICAL",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "nfw-postgres"
+        },
+        "enable": true,
+        "iconColor": "red",
+        "target": {
+          "refId": "Anno",
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ts AS time, scenario_tag || ': ' || src_ip || ' → ' || dst_ip AS text, severity AS tags FROM alerts WHERE $__timeFilter(ts) AND severity IN ('HIGH','CRITICAL')"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "id": 1,
+      "title": "Ringkasan",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "id": 2,
+      "title": "Total Flow",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS \"Flow\" FROM flows WHERE $__timeFilter(ts)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 3,
+      "title": "Total Trafik",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(SUM(total_bytes),0) AS \"Bytes\" FROM flows WHERE $__timeFilter(ts)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": null,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 4,
+      "title": "Alert Belum Ditangani",
+      "description": "Status OPEN / INVESTIGATING",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS \"Alert\" FROM alerts WHERE $__timeFilter(ts) AND triage_status IN ('OPEN','INVESTIGATING')"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 5,
+      "title": "Alert HIGH / CRITICAL",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS \"Alert\" FROM alerts WHERE $__timeFilter(ts) AND severity IN ('HIGH','CRITICAL')"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 6,
+      "title": "Alert Cocok Threat Intel",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS \"Alert\" FROM alerts WHERE $__timeFilter(ts) AND ti_matched"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "dark-red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 7,
+      "title": "IOC Aktif (Threat Intel)",
+      "description": "Total indikator aktif dari feed publik + custom lab IOC",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS \"IOC\" FROM threat_intel WHERE is_active"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "type": "row",
+      "id": 8,
+      "title": "Alert Keamanan",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "id": 9,
+      "title": "Live Alerts (IP sumber, IP tujuan, jenis ancaman, waktu)",
+      "description": "Sumber: v_alerts_dashboard. Alert anomali (Yusuf) yang sudah diperkaya Threat Intel + catatan analis (Fathur). Klik ID untuk membuka triage console.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  waktu_kejadian      AS \"Waktu\",\n  id                  AS \"ID\",\n  severity            AS \"Severity\",\n  jenis_ancaman       AS \"Jenis Ancaman\",\n  scenario_tag        AS \"Skenario\",\n  ip_sumber           AS \"IP Sumber\",\n  zona_sumber         AS \"Zona Sumber\",\n  ip_tujuan           AS \"IP Tujuan\",\n  zona_tujuan         AS \"Zona Tujuan\",\n  dst_port            AS \"Port\",\n  policy_rule_id      AS \"Policy\",\n  CASE WHEN ti_matched THEN 'YA' ELSE 'TIDAK' END AS \"Cocok TI\",\n  ti_source           AS \"Sumber TI\",\n  mitre_attack        AS \"MITRE\",\n  alert_source        AS \"Sumber Alert\",\n  triage_status       AS \"Status\",\n  keterangan_ancaman  AS \"Catatan Analis\",\n  recommended_action  AS \"Rekomendasi Mitigasi\",\n  note_count          AS \"Jml Catatan\"\nFROM v_alerts_dashboard\nWHERE $__timeFilter(waktu_kejadian)\nORDER BY waktu_kejadian DESC\nLIMIT 200"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true,
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Severity"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "CRITICAL": {
+                        "color": "dark-red",
+                        "index": 0
+                      },
+                      "HIGH": {
+                        "color": "red",
+                        "index": 1
+                      },
+                      "MEDIUM": {
+                        "color": "orange",
+                        "index": 2
+                      },
+                      "LOW": {
+                        "color": "blue",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cocok TI"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "YA": {
+                        "color": "dark-red",
+                        "index": 0
+                      },
+                      "TIDAK": {
+                        "color": "transparent",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "OPEN": {
+                        "color": "orange",
+                        "index": 0
+                      },
+                      "INVESTIGATING": {
+                        "color": "yellow",
+                        "index": 1
+                      },
+                      "TRUE_POSITIVE": {
+                        "color": "red",
+                        "index": 2
+                      },
+                      "FALSE_POSITIVE": {
+                        "color": "green",
+                        "index": 3
+                      },
+                      "RESOLVED": {
+                        "color": "green",
+                        "index": 4
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Waktu"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              },
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ID"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Buka di Threat Intel Triage Console",
+                    "url": "${ti_console}/",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Catatan Analis"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 380
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Rekomendasi Mitigasi"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 380
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 10,
+      "title": "Alert per Jam per Skenario",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 17
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(ts, '1h'), scenario_tag AS metric, COUNT(*) AS value\nFROM alerts\nWHERE $__timeFilter(ts)\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 2,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "barchart",
+      "id": 11,
+      "title": "Alert per Skenario & Severity",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 17
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT scenario_tag AS \"Skenario\",\n       COUNT(*) FILTER (WHERE severity = 'CRITICAL') AS \"CRITICAL\",\n       COUNT(*) FILTER (WHERE severity = 'HIGH')     AS \"HIGH\",\n       COUNT(*) FILTER (WHERE severity = 'MEDIUM')   AS \"MEDIUM\",\n       COUNT(*) FILTER (WHERE severity = 'LOW')      AS \"LOW\"\nFROM alerts\nWHERE $__timeFilter(ts)\nGROUP BY scenario_tag\nORDER BY COUNT(*) DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CRITICAL"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "dark-red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HIGH"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "MEDIUM"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "LOW"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xField": "Skenario",
+        "orientation": "horizontal",
+        "stacking": "normal",
+        "showValue": "auto",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        },
+        "barWidth": 0.7,
+        "groupWidth": 0.7
+      }
+    },
+    {
+      "type": "row",
+      "id": 12,
+      "title": "Who Talks To Whom",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 25
+      },
+      "panels": []
+    },
+    {
+      "type": "nodeGraph",
+      "id": 13,
+      "title": "Peta Komunikasi Antar Zona",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "description": "Node = zona (bytes keluar / masuk). Panah = arah komunikasi (bytes / jumlah flow).",
+      "gridPos": {
+        "h": 11,
+        "w": 10,
+        "x": 0,
+        "y": 26
+      },
+      "targets": [
+        {
+          "refId": "nodes",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT zone AS id,\n       zone AS title,\n       SUM(out_bytes) AS mainstat,\n       SUM(in_bytes)  AS secondarystat\nFROM (\n  SELECT src_zone AS zone, total_bytes AS out_bytes, 0::bigint AS in_bytes FROM flows WHERE $__timeFilter(ts)\n  UNION ALL\n  SELECT dst_zone AS zone, 0::bigint, total_bytes FROM flows WHERE $__timeFilter(ts)\n) z\nGROUP BY zone"
+        },
+        {
+          "refId": "edges",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT src_zone || '->' || dst_zone AS id,\n       src_zone AS source,\n       dst_zone AS target,\n       SUM(total_bytes) AS mainstat,\n       COUNT(*)         AS secondarystat\nFROM flows\nWHERE $__timeFilter(ts) AND src_zone <> dst_zone\nGROUP BY src_zone, dst_zone"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "mainstat"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "secondarystat"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "nodes": {
+          "mainStatUnit": "bytes",
+          "secondaryStatUnit": "bytes"
+        },
+        "edges": {
+          "mainStatUnit": "bytes",
+          "secondaryStatUnit": "short"
+        }
+      }
+    },
+    {
+      "type": "table",
+      "id": 14,
+      "title": "Who Talks To Whom (Top 50 berdasarkan volume)",
+      "description": "Agregasi langsung dari tabel flows (mengikuti time picker). Cocok TI = pernah ada alert TI untuk pasangan IP ini.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 14,
+        "x": 10,
+        "y": 26
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  f.src_ip     AS \"IP Sumber\",\n  f.src_zone   AS \"Zona Sumber\",\n  f.dst_ip     AS \"IP Tujuan\",\n  f.dst_zone   AS \"Zona Tujuan\",\n  f.proto      AS \"Proto\",\n  COUNT(*)     AS \"Jml Flow\",\n  SUM(f.total_bytes) AS \"Total Bytes\",\n  MAX(f.ts)    AS \"Terakhir\",\n  CASE WHEN k.ip_address IS NULL AND f.src_zone IN ('office_lan','dmz','data_zone') THEN 'TIDAK TERDAFTAR'\n       WHEN k.ip_address IS NULL THEN '-'\n       ELSE 'terdaftar' END AS \"Status Perangkat\",\n  CASE WHEN EXISTS (SELECT 1 FROM alerts a\n                    WHERE a.src_ip = f.src_ip AND a.dst_ip = f.dst_ip AND a.ti_matched)\n       THEN 'YA' ELSE 'TIDAK' END AS \"Cocok TI\"\nFROM flows f\nLEFT JOIN known_assets k ON k.ip_address = f.src_ip\nWHERE $__timeFilter(f.ts)\nGROUP BY f.src_ip, f.src_zone, f.dst_ip, f.dst_zone, f.proto, k.ip_address\nORDER BY SUM(f.total_bytes) DESC\nLIMIT 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true,
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Total Bytes"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "continuous-GrYlRd"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Terakhir"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cocok TI"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "YA": {
+                        "color": "dark-red",
+                        "index": 0
+                      },
+                      "TIDAK": {
+                        "color": "transparent",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status Perangkat"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "TIDAK TERDAFTAR": {
+                        "color": "orange",
+                        "index": 0
+                      },
+                      "terdaftar": {
+                        "color": "transparent",
+                        "index": 1
+                      },
+                      "-": {
+                        "color": "transparent",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 15,
+      "title": "Trafik per Pasangan Zona",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 37
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(ts, '1h'),\n       src_zone || ' → ' || dst_zone AS metric,\n       SUM(total_bytes) AS value\nFROM flows\nWHERE $__timeFilter(ts)\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 16,
+      "title": "Upload vs Baseline: $src_zone → $dst_zone ($proto, per jam)",
+      "description": "Mengikuti definisi baseline Yusuf (anomaly-engine/app/baseline.py): total orig_bytes per jam WIB per pasangan zona per protokol, dirata-rata antar hari. Garis merah putus-putus = avg + 3σ, ambang yang sama dengan deteksi night_upload. Garis hijau/merah kosong = baseline jam itu belum ada (butuh BASELINE_MIN_SAMPLE_DAYS hari data).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 37
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH jam AS (\n  SELECT generate_series(date_trunc('hour', $__timeFrom()::timestamptz),\n                         $__timeTo()::timestamptz, INTERVAL '1 hour') AS h\n),\naktual AS (\n  SELECT date_trunc('hour', ts) AS h, SUM(orig_bytes) AS bytes\n  FROM flows\n  WHERE $__timeFilter(ts) AND src_zone = '$src_zone' AND dst_zone = '$dst_zone' AND proto = '$proto'\n  GROUP BY 1\n)\nSELECT jam.h AS time,\n       COALESCE(aktual.bytes, 0)          AS \"Aktual\",\n       b.avg_bytes                        AS \"Baseline (rata-rata)\",\n       b.avg_bytes + 3 * b.std_bytes      AS \"Batas atas (avg + 3σ)\"\nFROM jam\nLEFT JOIN aktual USING (h)\nLEFT JOIN baseline_profiles b\n       ON b.src_zone = '$src_zone' AND b.dst_zone = '$dst_zone' AND b.proto = '$proto'\n      AND b.hour_of_day = EXTRACT(HOUR FROM jam.h AT TIME ZONE 'Asia/Jakarta')\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Aktual"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 25
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Baseline (rata-rata)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Batas atas (avg + 3σ)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "row",
+      "id": 17,
+      "title": "Deteksi Spesifik",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "id": 18,
+      "title": "Query DNS Mencurigakan (POL-04 DNS smuggling)",
+      "description": "Query yang punya label subdomain ≥ 25 karakter. Label ≥ 32 karakter diberi warna merah (sama dengan DNS_LABEL_LENGTH_THRESHOLD modul TI).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 47
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  f.ts         AS \"Waktu\",\n  f.src_ip     AS \"IP Sumber\",\n  f.dns_query  AS \"Query DNS\",\n  f.dns_qtype  AS \"Tipe\",\n  length(f.dns_query) AS \"Panjang Query\",\n  (SELECT MAX(length(lbl)) FROM unnest(string_to_array(f.dns_query, '.')) AS lbl) AS \"Label Terpanjang\"\nFROM flows f\nWHERE $__timeFilter(f.ts)\n  AND f.dns_query IS NOT NULL\n  AND (SELECT MAX(length(lbl)) FROM unnest(string_to_array(f.dns_query, '.')) AS lbl) >= 25\nORDER BY f.ts DESC\nLIMIT 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true,
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Waktu"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              },
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Label Terpanjang"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "orange",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 32
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      }
+    },
+    {
+      "type": "table",
+      "id": 19,
+      "title": "Perangkat Tidak Terdaftar (POL-05 New device)",
+      "description": "IP di zona internal yang tidak ada di known_assets (atau is_authorized = FALSE).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 47
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  f.src_ip              AS \"IP Perangkat\",\n  f.src_zone            AS \"Zona\",\n  MIN(f.ts)             AS \"Pertama Terlihat\",\n  MAX(f.ts)             AS \"Terakhir Terlihat\",\n  COUNT(*)              AS \"Jml Flow\",\n  COUNT(DISTINCT f.dst_ip) AS \"Jml Tujuan\",\n  string_agg(DISTINCT f.dst_ip || ':' || COALESCE(f.dst_port::text, '-'), ', ') AS \"Tujuan\"\nFROM flows f\nLEFT JOIN known_assets k ON k.ip_address = f.src_ip\nWHERE $__timeFilter(f.ts)\n  AND f.src_zone IN ('office_lan', 'dmz', 'data_zone')\n  AND (k.ip_address IS NULL OR k.is_authorized = FALSE)\nGROUP BY f.src_ip, f.src_zone\nORDER BY MIN(f.ts) DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true,
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pertama Terlihat"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Terakhir Terlihat"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      }
+    },
+    {
+      "type": "table",
+      "id": 20,
+      "title": "Threat Intelligence: IOC Aktif per Sumber",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 10,
+        "x": 0,
+        "y": 56
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT source AS \"Sumber Feed\", indicator_type AS \"Tipe\", COUNT(*) AS \"Jml IOC\", MAX(last_updated) AS \"Update Terakhir\"\nFROM threat_intel\nWHERE is_active = TRUE\nGROUP BY source, indicator_type\nORDER BY COUNT(*) DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true,
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Update Terakhir"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      }
+    },
+    {
+      "type": "table",
+      "id": 21,
+      "title": "Riwayat Catatan Analis (alert_notes)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "nfw-postgres"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 14,
+        "x": 10,
+        "y": 56
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "nfw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT n.created_at AS \"Waktu\", n.alert_id AS \"Alert ID\", a.scenario_tag AS \"Skenario\",\n       n.author AS \"Penulis\", n.verdict AS \"Verdict\", n.note AS \"Catatan\"\nFROM alert_notes n\nJOIN alerts a ON a.id = n.alert_id\nWHERE $__timeFilter(n.created_at)\nORDER BY n.created_at DESC\nLIMIT 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true,
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Waktu"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              },
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Verdict"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "TRUE_POSITIVE": {
+                        "color": "red",
+                        "index": 0
+                      },
+                      "NEEDS_INVESTIGATION": {
+                        "color": "orange",
+                        "index": 1
+                      },
+                      "FALSE_POSITIVE": {
+                        "color": "green",
+                        "index": 2
+                      },
+                      "BENIGN": {
+                        "color": "green",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      }
+    },
+    {
+      "type": "row",
+      "id": 22,
+      "title": "Raw Logs (Loki)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 65
+      },
+      "panels": []
+    },
+    {
+      "type": "logs",
+      "id": 23,
+      "title": "Raw Log Zeek (conn, dns, http)",
+      "datasource": {
+        "type": "loki",
+        "uid": "nfw-loki"
+      },
+      "description": "Isi kotak 'Cari di log' di atas dengan IP / domain untuk memfilter.",
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 66
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "nfw-loki"
+          },
+          "editorMode": "code",
+          "queryType": "range",
+          "expr": "{job=\"zeek\"} |= \"$log_search\""
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "dedupStrategy": "none"
+      }
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+# Rename jadi notifications.yml SETELAH TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID diisi di .env.
+# (Kalau token kosong, Grafana gagal start karena contact point Telegram tidak valid.)
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: telegram-nfw
+    receivers:
+      - uid: nfw-telegram
+        type: telegram
+        settings:
+          bottoken: ${TELEGRAM_BOT_TOKEN}
+          chatid: "${TELEGRAM_CHAT_ID}"
+          disable_notification: false
+        disableResolveMessage: false
+
+policies:
+  - orgId: 1
+    receiver: telegram-nfw
+    group_by: ['grafana_folder', 'alertname']
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 4h
