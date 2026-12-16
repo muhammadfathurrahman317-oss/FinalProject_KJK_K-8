@@ -1,0 +1,12 @@
+apiVersion: 1
+
+providers:
+  - name: network-flow-watch
+    orgId: 1
+    folder: Network Flow Watch
+    type: file
+    disableDeletion: true
+    allowUiUpdates: true
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

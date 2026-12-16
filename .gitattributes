@@ -1,0 +1,8 @@
+# File integrasi Rifki selalu LF agar bisa dijalankan di VM Linux
+docker-compose.yml               text eol=lf
+.env.example                     text eol=lf
+db/**                            text eol=lf
+loki/**                          text eol=lf
+promtail/**                      text eol=lf
+grafana/**                       text eol=lf
+scripts/**                       text eol=lf

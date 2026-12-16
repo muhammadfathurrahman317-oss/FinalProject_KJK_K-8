@@ -1,0 +1,177 @@
+name: network-flow-watch
+
+# =============================================================================
+# Network Flow Watch (Idea 7) — Docker Compose utama
+# Target: Azure VM B2s (2 vCPU, 4 GB RAM)
+# Owner integrasi: Rifki (Dashboard, Alert & Integration) + Mahrinza (Sensor)
+#
+# Budget RAM (~1.9 GB):
+#   postgres 512m · threat-intel 256m · anomaly-engine 192m · grafana 384m
+#   loki 384m · promtail 128m
+# Sisa untuk Zeek + namespace lab (Mahrinza), Collector (Naila), dan OS.
+#
+# Zeek TIDAK ada di file ini: Zeek berjalan di project terpisah (sensor/compose.yaml,
+# network_mode: host) yang dinyalakan oleh ./start-lab.sh milik Mahrinza.
+# Urutan: ./start-lab.sh  ->  docker compose up -d --build
+# =============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: nfw-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./docs/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./db/02_grafana_readonly.sh:/docker-entrypoint-initdb.d/02_grafana_readonly.sh:ro
+    ports:
+      # Hanya bisa diakses dari dalam VM (untuk debug psql), tidak terbuka ke internet
+      - "127.0.0.1:5432:5432"
+    networks: [mgmt_zone]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+
+  threat-intel:
+    build: ./threat-intel
+    container_name: nfw-threat-intel
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      SCAN_INTERVAL_SECONDS: ${SCAN_INTERVAL_SECONDS}
+      SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES}
+      ENABLE_PUBLIC_FEEDS: ${ENABLE_PUBLIC_FEEDS}
+      ENABLE_BACKGROUND_WORKER: ${ENABLE_BACKGROUND_WORKER}
+      FEED_TIMEOUT_SECONDS: ${FEED_TIMEOUT_SECONDS}
+      MAX_ENTRIES_PER_FEED: ${MAX_ENTRIES_PER_FEED}
+      DNS_ENTROPY_THRESHOLD: ${DNS_ENTROPY_THRESHOLD}
+      DNS_LABEL_LENGTH_THRESHOLD: ${DNS_LABEL_LENGTH_THRESHOLD}
+      ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY}
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [mgmt_zone]
+    mem_limit: 256m
+
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: nfw-loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/loki-config.yml
+    volumes:
+      - ./loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki_data:/loki
+    networks: [mgmt_zone]
+    mem_limit: 384m
+
+  promtail:
+    image: grafana/promtail:3.4.2
+    container_name: nfw-promtail
+    restart: unless-stopped
+    command: -config.file=/etc/promtail/promtail-config.yml
+    volumes:
+      - ./promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+      # Folder host tempat Zeek (Mahrinza, sensor/compose.yaml) menulis log JSON
+      - /logs/zeek:/logs/zeek:ro
+      - promtail_data:/promtail
+    depends_on: [loki]
+    networks: [mgmt_zone]
+    mem_limit: 128m
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    container_name: nfw-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DATE_FORMATS_DEFAULT_TIMEZONE: Asia/Jakarta
+      # Variabel di bawah dibaca oleh file provisioning (${...})
+      POSTGRES_DB: ${POSTGRES_DB}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      loki:
+        condition: service_started
+    networks: [mgmt_zone]
+    mem_limit: 384m
+
+  anomaly-engine:
+    build: ./anomaly-engine
+    container_name: nfw-anomaly-engine
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DETECTION_TIMEZONE: ${DETECTION_TIMEZONE}
+      BASELINE_LOOKBACK_DAYS: ${BASELINE_LOOKBACK_DAYS}
+      BASELINE_MIN_SAMPLE_DAYS: ${BASELINE_MIN_SAMPLE_DAYS}
+      BASELINE_REFRESH_SECONDS: ${BASELINE_REFRESH_SECONDS}
+      BASELINE_MAX_AGE_HOURS: ${BASELINE_MAX_AGE_HOURS}
+      POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS}
+      FLOW_BATCH_SIZE: ${FLOW_BATCH_SIZE}
+      FLOW_REPLAY_OVERLAP_HOURS: ${FLOW_REPLAY_OVERLAP_HOURS}
+      BACKFILL_LOOKBACK_HOURS: ${BACKFILL_LOOKBACK_HOURS}
+      BACKFILL_INTERVAL_SECONDS: ${BACKFILL_INTERVAL_SECONDS}
+      NIGHT_WINDOW_START_HOUR: ${NIGHT_WINDOW_START_HOUR}
+      NIGHT_WINDOW_END_HOUR: ${NIGHT_WINDOW_END_HOUR}
+      NIGHT_UPLOAD_STDDEV_MULTIPLIER: ${NIGHT_UPLOAD_STDDEV_MULTIPLIER}
+      BEACON_WINDOW_MINUTES: ${BEACON_WINDOW_MINUTES}
+      BEACON_MIN_OBSERVATIONS: ${BEACON_MIN_OBSERVATIONS}
+      BEACON_MAX_CV: ${BEACON_MAX_CV}
+      BEACON_MAX_FLOWS_PER_GROUP: ${BEACON_MAX_FLOWS_PER_GROUP}
+      DNS_LABEL_LENGTH_THRESHOLD: ${DNS_LABEL_LENGTH_THRESHOLD}
+      DNS_ENTROPY_THRESHOLD: ${DNS_ENTROPY_THRESHOLD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [mgmt_zone]
+    mem_limit: 192m
+
+  flow-collector:
+     build: ./flow-collector
+     container_name: nfw-flow-collector
+     restart: unless-stopped
+     environment:
+       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+       ZEEK_LOG_DIR: /logs/zeek
+     volumes:
+       - /logs/zeek:/logs/zeek:ro
+     depends_on:
+       postgres:
+         condition: service_healthy
+     networks: [mgmt_zone]
+     mem_limit: 192m
+
+networks:
+  mgmt_zone:
+    name: nfw_mgmt_zone
+    driver: bridge
+
+volumes:
+  pg_data:
+  loki_data:
+  promtail_data:
+  grafana_data:

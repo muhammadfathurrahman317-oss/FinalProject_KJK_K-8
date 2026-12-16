@@ -1,0 +1,28 @@
+apiVersion: 1
+
+datasources:
+  - name: NFW PostgreSQL
+    uid: nfw-postgres
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: postgres:5432
+    user: grafana_ro
+    isDefault: true
+    jsonData:
+      database: ${POSTGRES_DB}
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+      maxOpenConns: 10
+    secureJsonData:
+      password: ${GRAFANA_DB_PASSWORD}
+    editable: false
+
+  - name: NFW Loki
+    uid: nfw-loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    jsonData:
+      maxLines: 1000
+    editable: false
