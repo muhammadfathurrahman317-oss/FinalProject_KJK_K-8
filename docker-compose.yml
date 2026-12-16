@@ -150,24 +150,20 @@ services:
     networks: [mgmt_zone]
     mem_limit: 192m
 
-  # ---------------------------------------------------------------------------
-  # Slot Flow Collector (Naila) — belum ada di repo. Hapus tanda komentar setelah
-  # folder ./flow-collector berisi Dockerfile.
-  # ---------------------------------------------------------------------------
-  # flow-collector:
-  #   build: ./flow-collector
-  #   container_name: nfw-flow-collector
-  #   restart: unless-stopped
-  #   environment:
-  #     DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-  #     ZEEK_LOG_DIR: /logs/zeek
-  #   volumes:
-  #     - /logs/zeek:/logs/zeek:ro
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   networks: [mgmt_zone]
-  #   mem_limit: 192m
+  flow-collector:
+     build: ./flow-collector
+     container_name: nfw-flow-collector
+     restart: unless-stopped
+     environment:
+       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+       ZEEK_LOG_DIR: /logs/zeek
+     volumes:
+       - /logs/zeek:/logs/zeek:ro
+     depends_on:
+       postgres:
+         condition: service_healthy
+     networks: [mgmt_zone]
+     mem_limit: 192m
 
 networks:
   mgmt_zone:
