@@ -1,0 +1,31 @@
+services:
+  zeek:
+    image: zeek/zeek:lts
+    container_name: nfw-zeek
+    network_mode: host
+
+    user: "0:0"
+
+    cap_drop:
+      - ALL
+
+    cap_add:
+      - NET_RAW
+
+    working_dir: /logs/zeek
+
+    volumes:
+      - /logs/zeek:/logs/zeek
+      - ./sensor.zeek:/opt/nfw/sensor.zeek:ro
+
+    command:
+      - /usr/local/zeek/bin/zeek
+      - "-i"
+      - nfw-cap
+      - "-C"
+      - "-f"
+      - "ip"
+      - /opt/nfw/sensor.zeek
+
+    restart: "no"
+    stop_grace_period: 20s

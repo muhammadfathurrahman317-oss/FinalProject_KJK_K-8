@@ -1,0 +1,49 @@
+#!/usr/sbin/nft -f
+
+# Network Flow Watch - Kelompok 8
+# Firewall antarzona pada namespace nfw-rtr
+
+table inet nfw_lab {
+
+    chain forward {
+        type filter hook forward priority 0;
+        policy drop;
+
+        # Drop invalid packets
+        ct state invalid counter drop
+
+        # POL-05: Unauthorized Office LAN device
+        iifname "br-lan" ip saddr != { 10.40.0.10, 10.40.0.11 } counter drop
+
+        # Allow replies from established connections
+        ct state established,related counter accept
+
+        # Internet -> DMZ Web
+        iifname "br-int" oifname "br-dmz" ip daddr 10.20.0.10 tcp dport { 80, 443 } counter accept
+
+        # Office LAN -> DMZ Web
+        iifname "br-lan" oifname "br-dmz" ip daddr 10.20.0.10 tcp dport { 80, 443 } counter accept
+
+        # Office LAN -> DMZ DNS
+        iifname "br-lan" oifname "br-dmz" ip daddr 10.20.0.53 udp dport 53 counter accept
+        iifname "br-lan" oifname "br-dmz" ip daddr 10.20.0.53 tcp dport 53 counter accept
+
+        # Office LAN -> Data Zone PostgreSQL
+        iifname "br-lan" oifname "br-data" ip daddr 10.30.0.10 tcp dport 5432 counter accept
+
+        # Office LAN -> simulated Internet
+        iifname "br-lan" oifname "br-int" tcp dport { 80, 443 } counter accept
+
+        # ICMP for internal network diagnostics
+        iifname "br-lan" oifname { "br-dmz", "br-data" } ip protocol icmp counter accept
+
+        # POL-02: Block direct Data Zone outbound
+        iifname "br-data" oifname "br-int" counter drop
+
+        # Log denied traffic with rate limiting
+        limit rate 5/second log prefix "NFW-DROP: "
+
+        # Deny all remaining traffic
+        counter drop
+    }
+}
