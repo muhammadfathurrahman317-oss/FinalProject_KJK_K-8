@@ -21,12 +21,15 @@ normal() {
 
     sudo ip netns exec nfw-pc02 dig \
         @10.20.0.53 db.nfw.test +short
+
+    echo "[NORMAL] Generating Data Zone traffic..."
+    "$(dirname "${BASH_SOURCE[0]}")/network/test-data-zone.sh"
 }
 
 malicious_ip() {
     echo "[POL-01] Simulated IOC contact..."
 
-    sudo ip netns exec nfw-pc01 curl \
+    sudo ip netns exec nfw-pc02 curl \
         --noproxy '*' -fsS --max-time 5 \
         http://10.10.0.66/
 }
