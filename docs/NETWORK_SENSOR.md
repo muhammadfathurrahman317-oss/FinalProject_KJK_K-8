@@ -38,7 +38,7 @@
 | nfw-exfil | 10.10.0.77 | Dummy Upload Server |
 | nfw-web | 10.20.0.10 | DMZ Web |
 | nfw-dns | 10.20.0.53 | DNS Server |
-| nfw-data | 10.30.0.10 | Data Zone Host |
+| nfw-data | 10.30.0.10 | One-shot PostgreSQL SSLRequest simulator |
 | nfw-pc01 | 10.40.0.10 | Office PC01 |
 | nfw-pc02 | 10.40.0.11 | Office PC02 |
 | nfw-rogue | 10.40.0.99 | Unregistered Device |
@@ -59,6 +59,7 @@ Sensor capture interface: nfw-cap
 - curl
 - jq
 - python3
+- Bash 4+ and runuser (util-linux)
 
 ## Start Laboratory
 
@@ -79,6 +80,46 @@ Do not execute this command while the lab is running.
     ./generate-traffic.sh all
 
 All scenarios use isolated lab endpoints and dummy data.
+
+### Four-Zone Traffic Simulation
+
+The normal traffic generator covers all four network zones.
+
+| Source | Destination | Protocol | Port |
+|---|---|---|---|
+| Office LAN | DMZ Web | HTTP | 80 |
+| Internet Simulation | DMZ Web | HTTP | 80 |
+| Office LAN | DMZ DNS | DNS | 53 |
+| Office LAN | Data Zone | PostgreSQL SSLRequest | 5432 |
+
+### Data Zone Simulation
+
+    ./network/test-data-zone.sh
+
+The script creates a temporary TCP listener inside nfw-data.
+PC01 sends an 8-byte PostgreSQL SSLRequest to 10.30.0.10:5432.
+The listener responds with one byte and exits automatically.
+
+No database authentication or SQL transaction is performed.
+
+Expected Zeek results:
+
+- service = postgresql
+- orig_bytes = 8
+- resp_bytes = 1
+- conn_state = SF
+- missed_bytes = 0
+
+### Beaconing Test Isolation
+
+POL-01 uses PC02 (10.40.0.11).
+POL-03 uses PC01 (10.40.0.10).
+
+Separate source hosts prevent unrelated connections from
+affecting the periodic interval calculation.
+
+Run the complete simulation once per fresh 30-minute detection
+window, allowing at least two minutes before the next boundary.
 
 ## Zeek Output
 
@@ -106,6 +147,12 @@ All logs use JSON Lines format.
 | Inter-zone routing | PASS |
 | Firewall ICMP policy | PASS |
 | Allowed HTTP and DNS | PASS |
+| Data Zone TCP/5432 simulation | PASS |
+| Four-zone traffic visibility in Grafana | PASS |
+| Zeek raw logs in Loki | PASS |
+| Flow Collector PostgreSQL ingestion | PASS |
+| POL-03 beaconing detection | PASS |
+| POL-03 Threat Intelligence correlation | PASS |
 | Port mirroring | PASS |
 | Zeek JSON logging | PASS |
 | Malicious IP traffic | PASS |
@@ -149,10 +196,10 @@ then removes the virtual network namespaces.
 ## Limitations and Pending Validation
 
 - Management Zone integration is pending.
-- Data Zone currently contains a simulated network host.
+- Data Zone simulates PostgreSQL protocol negotiation only.
 - Night-time alert detection has not been validated.
-- End-to-end anomaly and TI alerts require integration.
+- POL-04 may produce separate alerts from both detection modules.
 - Start/stop scripts require a coordinated full-cycle test.
-- Archive existing logs before restarting Zeek.
+- start-lab.sh archives existing logs under /logs/zeek-archive/.
 - Router firewall does not enforce all same-subnet traffic.
 - Unregistered device filtering currently uses source IP.
